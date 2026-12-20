@@ -14,8 +14,8 @@ def test_build_prompt_structure():
     assert len(messages) == 2
     assert messages[0]["role"] == "system"
     assert messages[1]["role"] == "user"
-    assert messages[1]["content"] == question
-
+    assert question in messages[1]["content"]
+    
 def test_load_gsm8k_columns():
     d = load_gsm8k("train", max_samples=3)
     assert len(d) == 3

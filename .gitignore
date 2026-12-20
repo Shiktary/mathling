@@ -15,3 +15,7 @@ wandb/
 *.pt
 
 PLAN.md
+
+results/*/checkpoint-*/
+results/smoke/
+results/timing/

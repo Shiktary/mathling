@@ -13,10 +13,14 @@ def extract_ground_truth(answer_text: str) -> str:
     return final.strip().replace(",", "")
 
 def build_prompt(question: str) -> list[dict]:
-    """Turn a question into chat messages (system + user)."""
+    user_content = (
+        f"{question}\n\n"
+        "Think step by step, then write only the final number "
+        "inside <answer></answer> tags."
+    )
     return [
         {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": question},
+        {"role": "user", "content": user_content},
     ]
 
 def load_gsm8k(split: str, max_samples: int | None = None) -> Dataset:
@@ -31,6 +35,6 @@ def load_gsm8k(split: str, max_samples: int | None = None) -> Dataset:
             "answer": extract_ground_truth(example["answer"]),
         }
 
-    dataset = dataset.map(_format, remove_columns=["question"])
+    dataset = dataset.map(_format, remove_columns=["question"], load_from_cache_file=False)
 
     return dataset
