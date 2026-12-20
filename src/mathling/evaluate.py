@@ -6,7 +6,8 @@ import torch
 from peft import PeftModel
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from mathling.data import load_gsm8k
-from mathling.rewards import format_reward, correctness_reward
+from mathling.rewards import format_reward, correctness_reward, extract_answer, normalize_number
+import re
 
 def load_model(model_name: str, adapter_dir: str | None = None):
     """Return (model, tokenizer); attach LoRA adapter if given."""
@@ -35,6 +36,13 @@ def generate(model, tokenizer, prompts: list, max_new_tokens: int) -> list[str]:
     new_tokens = output[:, inputs["input_ids"].shape[1]:]
     return tokenizer.batch_decode(new_tokens, skip_special_tokens=True)
 
+def lenient_correct(text: str, truth: str) -> bool:
+    source = extract_answer(text) or text
+    nums = re.findall(r"-?\d[\d,]*\.?\d*", source)
+    if not nums:
+        return False
+    return normalize_number(nums[-1].rstrip(".,")) == normalize_number(truth)
+
 def evaluate(model_name, adapter_dir, n_samples, max_new_tokens, batch_size=16) -> dict:
     """Run the model on GSM8K test, return accuracy and format rate."""
     model, tokenizer = load_model(model_name, adapter_dir)
@@ -50,11 +58,15 @@ def evaluate(model_name, adapter_dir, n_samples, max_new_tokens, batch_size=16) 
     fmt = format_reward(wrapped)
 
     n = len(data)
+    lenient = sum(
+        lenient_correct(c, a) for c, a in zip(completions, data["answer"])
+    ) / n
     return {
         "n_samples": n,
         "accuracy": sum(correct) / n,
         "format_rate": sum(r > 0 for r in fmt) / n,
         "completions": completions,
+        "lenient_accuracy": lenient
     }
 
 def main():
